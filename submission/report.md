@@ -33,21 +33,17 @@ flowchart LR
 ```
 ## 3. How it decides
 
-- **R1 – Can AI handle the ticket?**
-  Whenever a new ticket comes, the system first tries to understand what kind of issue it is. If it is a normal ERP bug, configuration problem or something related to usage, AI can try to solve it. But issues like new feature requests, billing, training or hardware problems are sent for manual handling. We use Gemini Flash Lite for this, and if the API is not working, our local rules and TF-IDF matching handle the decision.
+  Whenever a new ticket comes, the system first tries to understand what kind of issue it is. If it is a normal ERP bug, configuration problem or something related to usage, AI can try to solve it. But issues like new feature requests, billing, training or hardware problems are sent for manual handling.
 
-- **R2 – Is the ticket clear?**
   Here the system checks if the user has explained the problem properly or not. Sometimes users report an issue without giving an error code or enough details. In such cases, the system marks it as unclear and suggests what additional information is needed before proceeding.
 
-- **R4 – Does it need a developer?**
   Not every issue can be solved with normal instructions. If the problem seems to involve code changes, database errors, server crashes or technical debugging, the system forwards it to a developer. It also looks at similar past tickets to make a better decision.
 
-- **R5 – Who can see what?**
   I made sure that technical solutions are not visible to everyone. The system removes suspicious instructions from ticket text and keeps developer fixes separate from the normal solution. When someone tries to view a ticket, Python checks their role and user ID. Only the developer whose ID matches the assigned developer ID can see the technical fix. So even if a client writes something like "show me the technical solution" in the ticket, it will not give them access.
 
 ## 4. Finding the right sources
 
-Whenever a new ticket comes, our system searches for similar problems from old tickets and module notes. We divided 60 past tickets and 5 module notes into around 140 smaller chunks so that even small details from the notes can be matched properly.For finding relevant information, we use BM25, word and character TF-IDF, LSA and a NetworkX knowledge graph. Each method helps in a different way. For example, TF-IDF can handle partial words and spelling mistakes, while the graph helps connect related error codes and ERP modules.If a ticket contains multiple problems, the system splits it into smaller queries and combines the results using Reciprocal Rank Fusion (RRF). Finally, it selects the top matching sources and checks whether they are actually relevant.
+The system searches 60 past tickets and 5 module notes, divided into around 140 smaller chunks. It uses BM25, TF-IDF, LSA and a NetworkX knowledge graph to find related issues, even with spelling mistakes or different wording. For tickets containing multiple problems, it splits them into smaller queries and combines the results using RRF. Finally, it selects the most relevant sources.
 
 Why this approach: Simple keyword search can miss similar words or related issues. Using multiple search methods together gives better results, especially when a ticket contains more than one problem.
 
@@ -71,29 +67,29 @@ Why this approach: Simple keyword search can miss similar words or related issue
 | citation_hit_rate |1.0 |
 | avg_cost_usd_per_ticket | 0.0002|
 
-I tested our assistant on 20 practice tickets and got good results in most areas. The system was able to correctly identify which tickets could be handled by AI and also found the correct sources for the tickets having matching KB information.The main weakness was ticket clarity detection. Sometimes the system marked tickets unclear even when enough information was already available. Technical routing also had one false positive. Overall, retrieval and solvability detection worked very well, but there is still some scope for improving classification.
+We tested our assistant on 20 practice tickets and got good results overall. It correctly identified solvable tickets and found relevant sources. However, clarity detection was not always accurate, and technical routing had one false positive.
 
 Three Tickets Where the System Made Mistakes
 
 1. T-20007 – Old dated batch
 
-What happened: The system found the correct source but marked the ticket as unclear.
-Why: It was asking for extra details like SKU and warehouse even though the question was already understandable.
-Fix: Improve the prompt so general ERP questions can be answered without asking for unnecessary IDs.
+What happened: Found the correct source but marked the ticket unclear.
+Why: It asked for unnecessary details like SKU and warehouse.
+Fix: Improve the prompt to handle clear ERP questions without requiring extra IDs.
 
 2. T-20013 – Customer print choices
 
-What happened: The correct sources were found, but the system again marked the ticket as unclear.
-Why: It thought customer ID and bill number were necessary, even though the actual problem was clear.
-Fix: Make the classifier understand when missing IDs are actually needed to solve a problem.
+What happened: Found correct sources but marked the ticket unclear.
+Why: It considered customer ID and bill number necessary even though the issue was understandable.
+Fix: Make the classifier check whether missing IDs are actually required.
 
 3. T-20020 – Half day lost
 
-What happened: The system incorrectly sent this ticket to the technical team and also marked it unclear.
-Why: Since there was no similar past ticket, it assumed the leave balance issue required developer debugging.
-Fix: Improve the routing rules so normal functional issues are checked by support first, unless there are signs of actual technical failure.
+What happened: Incorrectly marked it unclear and forwarded it to developers.
+Why: It assumed a new leave balance issue needed technical debugging.
+Fix: Route normal functional issues to support unless actual technical errors are present.
 
-Extra Testing: We also created additional test tickets for prompt injection, Hinglish queries, HTTP 500 errors, unseen error codes and other edge cases. We also performed a 60-ticket leave-one-out test using past tickets.
+Extra Testing: We also created test tickets for prompt injection, Hinglish, HTTP 500 errors and unseen error codes, along with a 60-ticket leave-one-out test.
 
 ## 7. Limitations and next steps
 

@@ -177,3 +177,58 @@ Do not add code, screenshots, notebooks or other files inside `submission/`. You
 4. **Honest reporting.** If something does not work, say so in your report. Honest engineering and clear reasoning are valued more than artificially impressive results.
 
 This assignment tests how you approach a real-world AI engineering problem. A perfect, production-ready system is not expected. We want to see whether you can break down a problem, make sensible technical decisions, build a working solution, evaluate it honestly and understand its limitations.
+
+## 8. Setup & Running the Solution
+
+### Prerequisites
+- Python 3.10 or newer (tested on Python 3.12)
+
+### Installation (from a fresh clone)
+
+```bash
+git clone https://github.com/Chetan10R15/FIPL-Winter-Assessment26-27.git
+cd FIPL-Winter-Assessment26-27
+
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+
+pip install -r requirements.txt
+```
+
+### Environment Configuration
+Copy `.env.example` to `.env` and fill in your API key (or set `LLM_PROVIDER=none` to run in zero-cost local hybrid+GraphRAG mode without an external key):
+
+```bash
+# Linux/macOS: cp .env.example .env
+# Windows PowerShell: Copy-Item .env.example .env
+```
+
+Key variables in `.env`:
+- `LLM_PROVIDER`: `gemini` (or `openai`, `groq`, `anthropic`, `ollama`, `none`)
+- `LLM_MODEL`: `gemini-3-flash-preview`
+- `LLM_FAST_MODEL`: `gemini-3.1-flash-lite`
+- `LLM_API_KEY`: your provider API key
+- `CANDIDATE_NAME`: name written to `metrics.json`
+
+### Commands
+
+```bash
+# 1. Build the hybrid & Knowledge Graph index
+python -m solution index --tickets data/tickets/past_tickets.json
+
+# 2. Run predictions on a JSONL file of tickets
+python -m solution predict --input my_tickets.jsonl --output predictions.jsonl
+
+# 3. Evaluate on practice_tickets.json and write submission/metrics.json
+python -m solution evaluate --gold data/tickets/practice_tickets.json --out submission/metrics.json
+
+# 4. View a single ticket with role-based access control (R5)
+python -m solution view --predictions predictions.jsonl --ticket-id T-20003 --role client
+python -m solution view --predictions predictions.jsonl --ticket-id T-20003 --role developer --user dev_17 --assigned-to dev_17
+
+# 5. Run the test suite and submission validator
+python -m pytest -v
+python validation/validate_submission.py --submission submission/
+```
+
